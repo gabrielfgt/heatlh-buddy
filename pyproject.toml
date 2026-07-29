@@ -94,7 +94,16 @@ health-buddy = "health_buddy.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-health_buddy = ["py.typed"]
+# Templates Jinja e assets estáticos são resolvidos por caminho relativo ao pacote
+# (`webapp/main.py`, `webapp/templating.py`), logo precisam viajar dentro do wheel.
+# Sem isto a instalação não-editável (a imagem Docker) sobe SEM a UI: o mount de
+# `/static` estoura `RuntimeError: Directory ... does not exist` e o container entra
+# em restart loop — enquanto `doctor` continua respondendo "ok" de dentro dele.
+health_buddy = [
+    "py.typed",
+    "webapp/templates/**/*.html",
+    "webapp/static/**/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
