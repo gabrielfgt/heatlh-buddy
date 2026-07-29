@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}{{ rec.name }} · Health Buddy{% endblock %}
+{% block page_title %}Ficha do paciente{% endblock %}
+{% block content %}
+{{ ui.patient_header(rec) }}
+{{ ui.patient_tabs(rec, 'resumo') }}
+
+<h3 class="hb-section-title">Análises de IA</h3>
+<div class="hb-analyzer-grid">
+  {% for c in cards %}
+  <a class="hb-analyzer-card hb-mod-{{ c.modality }}" href="{{ c.url }}">
+    <span class="hb-analyzer-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{{ icons[{'video': 'video', 'audio': 'audio', 'vital': 'vitals', 'prescription': 'prescription'}[c.modality]]|safe }}</svg>
+    </span>
+    <span class="hb-analyzer-body">
+      <span class="hb-analyzer-title">{{ c.label }}</span>
+      <span class="hb-analyzer-desc">
+        {% if c.run %}{{ c.run.events|length }} sinais · {{ c.run.engine }} · {{ c.run.created_at.strftime('%d/%m %H:%M') }}{% else %}Enviar/gravar mídia e analisar por IA.{% endif %}
+      </span>
+    </span>
+    <span class="hb-analyzer-status {% if c.run %}is-ready{% endif %}">{% if c.run %}✓ analisado{% else %}iniciar →{% endif %}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<section class="hb-card hb-card-accent">
+  <div class="hb-card-head">
+    <h3 class="hb-card-title">🧠 Análise multimodal (fusão)</h3>
+    {% if fusion_band %}<span class="hb-pill hb-pill-{{ fusion_band }} hb-pill-lg">{{ fusion_band|band_pt }}</span>{% endif %}
+  </div>
+  {% if rec.can_fuse %}
+    <p class="hb-muted">Modalidades prontas: <b>{{ rec.modalities|map('mod_pt')|join(', ') }}</b>. Combine numa avaliação completa por IA, com escore de risco e revisão.</p>
+    <a class="hb-btn hb-btn-primary" href="/pacientes/{{ rec.id }}/fusao">{% if rec.fusion %}Ver diagnóstico multimodal{% else %}Gerar diagnóstico multimodal{% endif %} →</a>
+  {% else %}
+    <p class="hb-empty">Adicione ao menos <b>duas</b> modalidades para habilitar a fusão multimodal — hoje: {{ rec.runs|length }}/2.</p>
+  {% endif %}
+</section>
+
+{% if rec.history %}
+<section class="hb-card">
+  <h3 class="hb-card-title">Histórico de análises</h3>
+  <ul class="hb-recent">
+    {% for r in rec.history %}
+    <li class="hb-recent-item">
+      <span class="hb-recent-dot hb-mod-{{ r.modality }}"></span>
+      <div class="hb-recent-main">
+        <span class="hb-recent-title">{{ r.title }}</span>
+        <span class="hb-recent-sub">{{ r.modality|mod_pt }} · {{ r.subtitle }}{% if r.demo %} · demo{% endif %}</span>
+      </div>
+      <span class="hb-recent-meta">
+        {% if r.events %}<span class="hb-tag">{{ r.events|length }} sinais</span>{% endif %}
+        <span class="hb-muted hb-num">{{ r.created_at.strftime('%d/%m %H:%M') }}</span>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

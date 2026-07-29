@@ -1,0 +1,79 @@
+{% extends "layout_base.html" %}
+{% block body %}
+<div class="hb-shell">
+  <aside class="hb-sidebar" id="hb-sidebar">
+    <a class="hb-brand" href="/">
+      <span class="hb-brand-mark">🩺</span>
+      <span class="hb-brand-name">Health<b>Buddy</b></span>
+    </a>
+
+    <nav class="hb-nav" aria-label="Navegação principal">
+      {% for item in nav %}
+      {% set active = (item.href == '/' and (path == '/' or (path.startswith('/pacientes') and not path.startswith('/pacientes/novo')))) or (item.href == '/pacientes/novo' and path.startswith('/pacientes/novo')) %}
+      <a class="hb-nav-item{% if active %} is-active{% endif %}" href="{{ item.href }}">
+        <svg class="hb-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round">{{ icons[item.icon]|safe }}</svg>
+        <span class="hb-nav-label">{{ item.label }}</span>
+        {% if item.badge == 'ward' and nav_badges.red %}
+          <span class="hb-nav-badge hb-badge-red">{{ nav_badges.red }}</span>
+        {% elif item.badge == 'ward' and nav_badges.amber %}
+          <span class="hb-nav-badge hb-badge-amber">{{ nav_badges.amber }}</span>
+        {% endif %}
+      </a>
+      {% endfor %}
+    </nav>
+
+    <div class="hb-sidebar-foot">
+      {# Estado real dos provedores: o clínico precisa saber o que produziu cada número. #}
+      <div class="hb-prov-chips" title="Provedores ativos nesta instalação">
+        <span class="hb-prov-chip {% if llm_provider != 'off' %}is-on{% endif %}">
+          LLM: {{ {'azure': 'Azure OpenAI', 'openai': 'OpenAI', 'off': 'determinístico'}[llm_provider] }}
+        </span>
+        <span class="hb-prov-chip {% if speech_provider != 'off' %}is-on{% endif %}">
+          Fala: {{ {'azure': 'Azure Speech', 'whisper': 'Whisper', 'off': 'não configurada'}[speech_provider] }}
+        </span>
+        <span class="hb-prov-chip {% if language_provider != 'off' %}is-on{% endif %}">
+          NLP: {{ {'azure': 'TA4H', 'off': 'léxico local'}[language_provider] }}
+        </span>
+      </div>
+      {% if allow_examples %}
+      <div class="hb-mock-chip" title="Os botões de exemplo usam dados sintéticos rotulados">
+        EXEMPLOS SINTÉTICOS HABILITADOS
+      </div>
+      {% endif %}
+      {% if user %}
+      <div class="hb-user">
+        <div class="hb-user-avatar">{{ user.name.split(' ')[0][0] }}{{ user.name.split(' ')[-1][0] }}</div>
+        <div class="hb-user-meta">
+          <div class="hb-user-name">{{ user.name }}</div>
+          <div class="hb-user-role">{{ user.role }}</div>
+        </div>
+        <form method="post" action="/logout" class="hb-logout">
+          <button type="submit" title="Sair" aria-label="Sair">⏻</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </aside>
+
+  <div class="hb-main">
+    <header class="hb-topbar">
+      <button class="hb-icon-btn hb-sidebar-toggle" id="hb-sidebar-toggle" aria-label="Alternar menu">☰</button>
+      <h1 class="hb-page-title">{% block page_title %}{% endblock %}</h1>
+      <div class="hb-topbar-actions">
+        {% if gpt_live %}<span class="hb-live-chip" title="{{ llm_provider }} conectado">● LLM ao vivo</span>{% endif %}
+        {% if is_production %}<span class="hb-live-chip" title="Ambiente de produção">produção</span>{% endif %}
+        <button class="hb-icon-btn" id="hb-theme-toggle" aria-label="Alternar tema">◐</button>
+      </div>
+    </header>
+
+    <main class="hb-content">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="hb-disclaimer">
+      <span>⚠️ Apoio à decisão clínica — não realiza diagnóstico autônomo. A decisão final é do médico responsável.</span>
+    </footer>
+  </div>
+</div>
+{% endblock %}

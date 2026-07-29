@@ -1,0 +1,9 @@
+# Definição declarativa do exercício de elevação lateral de braço.
+name: arm_raise
+target_joint: left_shoulder
+mirror_joint: right_shoulder
+expected_rom_min: 120.0     # ROM mínima esperada de abdução (graus)
+symmetry_max: 15.0
+peak_velocity_max: 250.0
+min_reps: 3
+fps: 15.0

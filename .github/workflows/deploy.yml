@@ -1,0 +1,99 @@
+name: build e deploy no Azure Container Apps
+
+# OIDC federado: nenhuma senha ou chave de service principal guardada no repositório.
+# A identidade e a federated credential são criadas pelo Terraform (infra/terraform/app.tf,
+# variável `github_repository`).
+#
+# Variables necessárias em Settings → Actions → Variables:
+#   AZURE_CLIENT_ID        (output ci_client_id)
+#   AZURE_TENANT_ID        (output tenant_id)
+#   AZURE_SUBSCRIPTION_ID
+#   ACR_NAME               (output acr_name)
+#   RESOURCE_GROUP         (output resource_group)
+#   CONTAINER_APP          (output app_name)
+#   IMAGE_TARGET           `media` (analisa vídeo) ou `app` (sem visão)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # exigido pelo OIDC
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e ".[stream,llm,web,dev]"
+      - run: ruff check src tests
+      # A suíte fixa a invariante de integridade (tests/test_no_fabrication.py):
+      # falhar aqui é bloqueio de deploy, não aviso.
+      - run: pytest -q
+
+  deploy:
+    needs: testes
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: build da imagem no ACR
+        id: build
+        run: |
+          TAG="${{ vars.IMAGE_TARGET }}-${GITHUB_SHA::12}"
+          az acr build \
+            --registry "${{ vars.ACR_NAME }}" \
+            --image "health-buddy:${TAG}" \
+            --target "${{ vars.IMAGE_TARGET }}" \
+            --file Dockerfile .
+          echo "image=${{ vars.ACR_NAME }}.azurecr.io/health-buddy:${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: nova revisão do Container App
+        run: |
+          az containerapp update \
+            --name "${{ vars.CONTAINER_APP }}" \
+            --resource-group "${{ vars.RESOURCE_GROUP }}" \
+            --image "${{ steps.build.outputs.image }}"
+
+      - name: aguardar readiness real
+        run: |
+          FQDN=$(az containerapp show -n "${{ vars.CONTAINER_APP }}" \
+            -g "${{ vars.RESOURCE_GROUP }}" --query properties.configuration.ingress.fqdn -o tsv)
+          echo "verificando https://${FQDN}/readyz"
+          for i in $(seq 1 30); do
+            CODE=$(curl -s -o /tmp/readyz.json -w '%{http_code}' "https://${FQDN}/readyz" || echo 000)
+            if [ "$CODE" = "200" ]; then
+              echo "pronto:"; cat /tmp/readyz.json; exit 0
+            fi
+            echo "  tentativa $i: HTTP $CODE"; sleep 10
+          done
+          echo "::error::/readyz não ficou 200 em 5 min. Conteúdo da última resposta:"
+          cat /tmp/readyz.json || true
+          echo "Rollback: az containerapp revision list -n <app> -g <rg> -o table"
+          exit 1
+
+      - name: inventário de capacidades da revisão
+        # Não falha o job: mostra quais provedores ficaram degradados nesta subida.
+        continue-on-error: true
+        run: |
+          az containerapp exec \
+            --name "${{ vars.CONTAINER_APP }}" \
+            --resource-group "${{ vars.RESOURCE_GROUP }}" \
+            --command "python -m health_buddy.cli doctor --json"

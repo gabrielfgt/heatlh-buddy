@@ -1,0 +1,10 @@
+# Definição declarativa do exercício de agachamento (squat).
+# Limiares ajustáveis por um fisioterapeuta, sem tocar no código.
+name: squat
+target_joint: left_knee
+mirror_joint: right_knee
+expected_rom_min: 70.0      # ROM mínima esperada por repetição (graus)
+symmetry_max: 12.0          # diferença L/R aceitável (graus)
+peak_velocity_max: 200.0    # graus/s acima disso = tremor/compensação
+min_reps: 3
+fps: 15.0

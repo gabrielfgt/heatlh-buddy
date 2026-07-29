@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Áudio · {{ rec.name }}{% endblock %}
+{% block page_title %}Análise de áudio da consulta{% endblock %}
+{% block content %}
+{{ ui.patient_header(rec) }}
+{{ ui.patient_tabs(rec, 'audio') }}
+
+<section class="hb-card hb-input-panel hb-audio-panel">
+  <div class="hb-audio-record" data-recorder data-action="/pacientes/{{ rec.id }}/analise/audio">
+    <button type="button" class="hb-record-btn" data-rec-toggle aria-label="Gravar consulta">
+      <span class="hb-record-dot"></span>
+    </button>
+    <div class="hb-record-meta">
+      <div class="hb-record-title" data-rec-status>Gravar consulta</div>
+      <div class="hb-record-hint hb-muted" data-rec-hint>Clique para gravar pelo microfone; ao parar, a IA transcreve e analisa.</div>
+    </div>
+    <div class="hb-record-time hb-num" data-rec-time>00:00</div>
+  </div>
+
+  <div class="hb-audio-alt">
+    <form class="hb-analyzer-form" method="post" action="/pacientes/{{ rec.id }}/analise/audio" enctype="multipart/form-data">
+      <input type="hidden" name="source_kind" value="upload">
+      <div class="hb-dropzone hb-dropzone-sm" data-dropzone>
+        <input type="file" name="file" accept="audio/*" id="hb-audio-file" class="hb-file" data-filelabel>
+        <label for="hb-audio-file" class="hb-dropzone-label">
+          <span class="hb-dz-icon">🎧</span><b data-filename>Enviar áudio</b>
+          <span class="hb-muted">WAV recomendado</span>
+        </label>
+      </div>
+      <button class="hb-btn hb-btn-primary" type="submit">Analisar arquivo</button>
+    </form>
+
+    {% if allow_examples %}
+    <form class="hb-example-form" method="post" action="/pacientes/{{ rec.id }}/analise/audio">
+      <input type="hidden" name="source_kind" value="example">
+      <label class="hb-field"><span class="hb-field-label">Analisar exemplo</span>
+        <select class="hb-input" name="scenario" id="hb-audio-scenario" data-rec-scenario>
+          {% for k, v in scenarios.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="hb-btn hb-btn-ghost" type="submit">Analisar exemplo</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="hb-note hb-muted">
+    Biomarcadores vocais são <b>medidos da waveform enviada</b>. A transcrição depende de
+    {% if speech_provider == 'azure' %}Azure AI Speech (com diarização){% elif speech_provider == 'whisper' %}OpenAI Whisper (sem diarização){% else %}<b>nenhum provedor configurado — o conteúdo falado não será transcrito</b>{% endif %}.
+  </p>
+  <p class="hb-note hb-muted" data-rec-error style="display:none"></p>
+</section>
+
+{% if erro %}<div class="hb-alert hb-alert-red">{{ erro }}</div>{% endif %}
+
+{% if run %}
+  {{ ui.ai_result(run, warnings) }}
+  <div class="hb-grid-2">
+    <section class="hb-card">
+      <div class="hb-card-head">
+        <h3 class="hb-card-title">Transcrição</h3>
+        <span class="hb-muted">{{ run.engine }}{% if not diarized %} · fluxo único{% endif %}</span>
+      </div>
+      {% if transcript %}
+      <div class="hb-transcript">
+        {% for s in transcript %}
+        <div class="hb-utt {% if s.speaker == 'paciente' %}hb-utt-pat{% else %}hb-utt-doc{% endif %}">
+          <span class="hb-utt-who">{% if s.speaker == 'paciente' %}Paciente{% elif s.speaker == 'medico' %}Médico{% else %}Consulta{% endif %}</span>
+          <span class="hb-utt-text">{{ s.text }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="hb-empty">Sem transcrição.</p>{% endif %}
+    </section>
+
+    <section class="hb-card">
+      <h3 class="hb-card-title">Biomarcadores vocais <span class="hb-muted">· exploratórios</span></h3>
+      <div class="hb-table-wrap">
+        <table class="hb-table hb-mini-table">
+          <thead><tr><th>Marcador</th><th class="hb-num-col">Valor</th><th>Referência</th></tr></thead>
+          <tbody>
+            {% for b in biomarkers %}
+            <tr class="{% if b.flag %}hb-row-flag{% endif %}">
+              <td>{{ b.label }}</td><td class="hb-num hb-num-col">{{ b.value }}</td><td class="hb-muted">{{ b.ref }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% if critical_terms %}
+      <div class="hb-tags" style="margin-top:var(--hb-sp-3)">
+        <span class="hb-muted">Termos críticos:</span>
+        {% for t in critical_terms %}<span class="hb-tag hb-tag-crit">{{ t }}</span>{% endfor %}
+      </div>
+      {% endif %}
+    </section>
+  </div>
+  {{ ui.events_block(run.events, "Sinais vocais/clínicos") }}
+{% else %}
+  {{ ui.empty_state('audio', 'Grave a consulta ou envie um áudio — a transcrição e a análise da IA do que foi dito ficam salvas na ficha.') }}
+{% endif %}
+{% endblock %}

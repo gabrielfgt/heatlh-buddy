@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Fusão · {{ rec.name }}{% endblock %}
+{% block page_title %}Diagnóstico multimodal (fusão){% endblock %}
+{% block content %}
+{{ ui.patient_header(rec) }}
+{{ ui.patient_tabs(rec, 'fusao') }}
+
+<section class="hb-card hb-input-panel">
+  <div class="hb-card-head">
+    <h2 class="hb-card-title">Combinar as análises</h2>
+    <span class="hb-muted">late fusion → GPT (triagem/relatório) → revisão humana</span>
+  </div>
+  <div class="hb-fusion-inputs">
+    {% set url = {'video': 'video', 'audio': 'audio', 'vital': 'vitais', 'prescription': 'prescricoes'} %}
+    {% for m, label, icon in [('video', 'Vídeo', 'video'), ('audio', 'Áudio', 'audio'), ('vital', 'Sinais vitais', 'vitals'), ('prescription', 'Prescrições', 'prescription')] %}
+    <div class="hb-fusion-chip {% if m in rec.modalities %}is-ready{% endif %}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">{{ icons[icon]|safe }}</svg>
+      <span class="hb-fusion-chip-name">{{ label }}</span>
+      <span class="hb-fusion-chip-state">{% if m in rec.modalities %}✓ pronta{% else %}<a href="/pacientes/{{ rec.id }}/analise/{{ url[m] }}">adicionar</a>{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <form method="post" action="/pacientes/{{ rec.id }}/fusao/run">
+    <button class="hb-btn hb-btn-primary hb-btn-analyze" type="submit" {% if not rec.can_fuse %}disabled{% endif %}>
+      {% if fusion %}Recalcular diagnóstico{% else %}Gerar diagnóstico multimodal{% endif %}
+    </button>
+  </form>
+  {% if not rec.can_fuse %}<p class="hb-note hb-muted">A fusão exige ao menos <b>duas</b> modalidades analisadas — hoje: {{ rec.runs|length }}/2.</p>{% endif %}
+</section>
+
+{% if erro %}<div class="hb-alert hb-alert-red">{{ erro }}</div>{% endif %}
+
+{% if fusion %}
+{% if fusion.any_demo %}
+<div class="hb-alert hb-alert-amber">
+  <b>Este diagnóstico inclui modalidade sintética</b> ({{ fusion.sources|join(', ') }}) — vale como
+  demonstração da mecânica de fusão, não como avaliação de um paciente real.
+</div>
+{% endif %}
+<section class="hb-card hb-fusion-result hb-band-edge-{{ fusion.band }}">
+  <div class="hb-risk-hero">
+    <div class="hb-risk-score hb-news2-{{ fusion.band }}">{{ fusion.risk.score }}</div>
+    <div>
+      <span class="hb-pill hb-pill-{{ fusion.band }} hb-pill-lg">{{ fusion.band|band_pt }}</span>
+      <div class="hb-muted">escore de fusão · modalidades: {{ fusion.modalities|map('mod_pt')|join(', ') }}</div>
+    </div>
+  </div>
+  {% if fusion.risk.hard_override %}<div class="hb-alert hb-alert-red">Override de segurança: {{ fusion.risk.hard_override }}</div>{% endif %}
+  <h3 class="hb-card-title" style="margin-top:var(--hb-sp-4)">Contribuição por modalidade</h3>
+  <div class="hb-chart-card">{{ fusion.contrib_svg|safe }}</div>
+</section>
+
+{% if fusion.alert %}
+<section class="hb-card hb-card-accent">
+  <div class="hb-card-head">
+    <h3 class="hb-card-title">Revisão do médico</h3>
+    <span class="hb-ai-status">alerta: {{ fusion.status }}</span>
+  </div>
+  {# Disparar o alerta e avisar a equipe são fatos diferentes: a tela mostra os dois. #}
+  {% if fusion.deliveries %}
+  <ul class="hb-prov-list">
+    {% for d in fusion.deliveries %}
+    <li>
+      {% if d.status == 'delivered' %}✅ notificação entregue via <b>{{ d.sink }}</b>
+        <span class="hb-muted">({{ d.attempts }}× · {{ d.latency_ms }} ms)</span>
+      {% else %}❌ <b>falha ao notificar via {{ d.sink }}</b> após {{ d.attempts }} tentativa(s)
+        <span class="hb-muted">— {{ d.error }}</span>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% elif not fusion.alerting_configured %}
+  <div class="hb-alert hb-alert-amber">
+    <b>Nenhum destino de alerta configurado</b> — o alerta foi detectado, auditado e está nesta
+    tela, mas <b>nenhuma notificação foi enviada à equipe médica</b>. Defina
+    <code>ALERT_WEBHOOK_URL</code> ou <code>ALERT_SMTP_HOST</code> + <code>ALERT_EMAIL_TO</code>.
+  </div>
+  {% endif %}
+  {% if fusion.status == 'open' %}
+  <p class="hb-hitl-status">Banda {{ fusion.band|band_pt }} exige decisão humana antes de acionar a equipe.</p>
+  <form method="post" action="/pacientes/{{ rec.id }}/fusao/decision" class="hb-hitl">
+    <div class="hb-hitl-actions">
+      <button class="hb-btn hb-btn-primary" type="submit" name="decision" value="approve">Aprovar e acionar</button>
+      <button class="hb-btn" type="submit" name="decision" value="forward">Encaminhar</button>
+      <button class="hb-btn hb-btn-danger" type="submit" name="decision" value="dismiss">Descartar</button>
+    </div>
+  </form>
+  {% else %}
+  <p class="hb-empty">Decisão registrada — alerta <b>{{ fusion.status }}</b>.</p>
+  {% endif %}
+</section>
+{% else %}
+<div class="hb-empty">Banda {{ fusion.band|band_pt }} — sem alerta acionável; conduta de rotina. Relatório abaixo.</div>
+{% endif %}
+
+<section class="hb-card">
+  <div class="hb-card-head">
+    <h3 class="hb-card-title">📄 Relatório clínico</h3>
+    <span class="hb-ai-engine">{{ fusion.llm }}{% if gpt_live %} · aterrado em protocolos{% endif %}</span>
+  </div>
+  <div class="hb-report">{{ fusion.report|markdown|safe }}</div>
+</section>
+{% else %}
+  {{ ui.empty_state('fusion', 'Analise ao menos duas modalidades e gere o diagnóstico multimodal — escore de risco, relatório e revisão humana aparecem aqui.') }}
+{% endif %}
+{% endblock %}

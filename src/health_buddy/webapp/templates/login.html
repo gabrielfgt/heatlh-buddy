@@ -1,0 +1,41 @@
+{% extends "layout_base.html" %}
+{% block title %}Entrar · Health Buddy{% endblock %}
+{% block body_class %}hb-login-body{% endblock %}
+{% block body %}
+<div class="hb-login-wrap">
+  <div class="hb-login-card">
+    <div class="hb-login-brand">
+      <span class="hb-brand-mark hb-brand-mark-lg">🩺</span>
+      <div>
+        <div class="hb-brand-name hb-brand-name-lg">Health<b>Buddy</b></div>
+        <div class="hb-login-sub">Monitoramento clínico multimodal</div>
+      </div>
+    </div>
+
+    {% if error %}<div class="hb-alert hb-alert-red" role="alert">{{ error }}</div>{% endif %}
+
+    <form method="post" action="/login" class="hb-form">
+      <label class="hb-field">
+        <span class="hb-field-label">E-mail</span>
+        <input class="hb-input" type="email" name="email" value="{{ demo_email or '' }}" required autofocus autocomplete="username">
+      </label>
+      <label class="hb-field">
+        <span class="hb-field-label">Senha</span>
+        <input class="hb-input" type="password" name="password" required autocomplete="current-password">
+      </label>
+      <button class="hb-btn hb-btn-primary hb-btn-block" type="submit">Entrar</button>
+    </form>
+
+    {# Credenciais só aparecem fora de produção (ver security.demo_credentials). #}
+    {% if demo_password %}
+    <div class="hb-login-demo">
+      <strong>Acesso de demonstração</strong><br>
+      {{ demo_email }} · senha <code>{{ demo_password }}</code>
+    </div>
+    {% endif %}
+  </div>
+  <p class="hb-login-legal">
+    Ferramenta de apoio à decisão. Dados sintéticos/desidentificados. Não é dispositivo médico.
+  </p>
+</div>
+{% endblock %}

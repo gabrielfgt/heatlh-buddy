@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Prescrições · {{ rec.name }}{% endblock %}
+{% block page_title %}Evolução de prescrições{% endblock %}
+{% block content %}
+{{ ui.patient_header(rec) }}
+{{ ui.patient_tabs(rec, 'prescricoes') }}
+
+<section class="hb-card hb-input-panel">
+  <form class="hb-analyzer-form" method="post" action="/pacientes/{{ rec.id }}/analise/prescricoes" enctype="multipart/form-data">
+    <label class="hb-field">
+      <span class="hb-field-label">Histórico de prescrições — uma por linha, da mais antiga para a mais nova</span>
+      <textarea class="hb-input" name="texto" rows="7" spellcheck="false"
+                placeholder="2026-07-01 losartana 50mg 1x/dia&#10;2026-07-01 dipirona 500mg 6/6h&#10;2026-07-03 furosemida 40mg 1x/dia&#10;2026-07-05 furosemida 120mg 1x/dia&#10;2026-07-05 varfarina 5mg 1x/dia"></textarea>
+    </label>
+    <div class="hb-dropzone hb-dropzone-sm" data-dropzone>
+      <input type="file" name="file" accept=".txt,.csv,text/plain,text/csv" id="hb-rx-file" class="hb-file" data-filelabel>
+      <label for="hb-rx-file" class="hb-dropzone-label">
+        <span class="hb-dz-icon">💊</span>
+        <b data-filename>…ou enviar arquivo .txt/.csv</b>
+        <span class="hb-muted">o prefixo de data é opcional; sem ele vale a ordem das linhas</span>
+      </label>
+    </div>
+    <div class="hb-form-row">
+      {% if allow_examples %}
+      <label class="hb-field"><span class="hb-field-label">Histórico de exemplo</span>
+        <select class="hb-input" name="scenario">
+          {% for k, v in scenarios.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <button class="hb-btn hb-btn-primary hb-btn-analyze" type="submit">Analisar</button>
+    </div>
+    <p class="hb-note hb-muted">
+      Regras determinísticas sobre <b>a sua lista</b>: salto de dose, teto diário, duplicidade
+      terapêutica e interações medicamentosas. Linhas que o extrator não reconhecer são
+      <b>listadas</b> — ficam fora da análise em vez de virar silêncio.
+      {% if allow_examples %}Sem texto nem arquivo, roda o histórico sintético do cenário escolhido.{% endif %}
+    </p>
+  </form>
+</section>
+
+{% if erro %}<div class="hb-alert hb-alert-red">{{ erro }}</div>{% endif %}
+
+{% if run %}
+  {{ ui.ai_result(run, warnings) }}
+
+  <section class="hb-card">
+    <h3 class="hb-card-title">Linha do tempo <span class="hb-muted">· {{ history|length }} itens</span></h3>
+    <div class="hb-table-wrap">
+      <table class="hb-table">
+        <thead><tr><th>Data</th><th>Fármaco</th><th>Dose</th><th>Frequência</th><th>Total diário</th></tr></thead>
+        <tbody>
+          {% for item in history %}
+          <tr>
+            <td>{{ item.date }}</td>
+            <td>{{ item.drug }}</td>
+            <td>{% if item.dose_mg %}{{ '%g'|format(item.dose_mg) }} mg{% else %}—{% endif %}</td>
+            <td>{{ item.frequency }}</td>
+            <td>{% if item.daily_mg %}{{ '%g'|format(item.daily_mg) }} mg/dia{% else %}—{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if unparsed %}
+  <section class="hb-card">
+    <h3 class="hb-card-title">Linhas não reconhecidas <span class="hb-muted">· fora da análise</span></h3>
+    <p class="hb-note hb-muted">
+      Não há conclusão sobre estas linhas. Ausência de achado aqui não é ausência de risco.
+    </p>
+    <ul class="hb-prov-list">
+      {% for line in unparsed %}<li><code>{{ line }}</code></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+
+  {{ ui.events_block(run.events, "Anomalias detectadas") }}
+{% else %}
+  {{ ui.empty_state('prescription', 'Cole o histórico de prescrições ou envie um arquivo — salto de dose, duplicidade e interações ficam salvos na ficha do paciente.') }}
+{% endif %}
+{% endblock %}
