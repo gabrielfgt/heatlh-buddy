@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Vídeo · {{ rec.name }}{% endblock %}
+{% block page_title %}Análise de vídeo{% endblock %}
+{% block content %}
+{{ ui.patient_header(rec) }}
+{{ ui.patient_tabs(rec, 'video') }}
+
+<section class="hb-card hb-input-panel">
+  <form class="hb-analyzer-form" method="post" action="/pacientes/{{ rec.id }}/analise/video" enctype="multipart/form-data">
+    <div class="hb-dropzone" data-dropzone>
+      <input type="file" name="file" accept="video/*" id="hb-video-file" class="hb-file" data-filelabel>
+      <label for="hb-video-file" class="hb-dropzone-label">
+        <span class="hb-dz-icon">🎥</span>
+        <b data-filename>Arraste um vídeo ou clique para enviar</b>
+        <span class="hb-muted">MP4 · MOV · WEBM — vídeo de cinesioterapia</span>
+      </label>
+    </div>
+    <div class="hb-form-row">
+      <label class="hb-field"><span class="hb-field-label">Exercício</span>
+        <select class="hb-input" name="exercise">
+          {% for k, v in exercises.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      {% if allow_examples %}
+      <label class="hb-field"><span class="hb-field-label">Cenário do exemplo</span>
+        <select class="hb-input" name="severity">
+          {% for k, v in severities.items() %}<option value="{{ k }}" {% if k == 'moderado' %}selected{% endif %}>{{ v[0] }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <button class="hb-btn hb-btn-primary hb-btn-analyze" type="submit">Analisar</button>
+    </div>
+    <p class="hb-note hb-muted">
+      Com um vídeo selecionado, a pose é extraída do <b>seu arquivo</b> (MediaPipe) e as métricas
+      são medidas dele. Se este ambiente não tiver o extra de vídeo instalado, o envio é
+      <b>recusado com instrução</b> — a gravação nunca é trocada por uma sessão sintética.
+      {% if allow_examples %}Sem arquivo, roda um exemplo sintético rotulado.{% endif %}
+    </p>
+  </form>
+</section>
+
+{% if erro %}<div class="hb-alert hb-alert-red">{{ erro }}</div>{% endif %}
+
+{% if run %}
+  {% if scene.suspect %}
+  {# Dois sujeitos no quadro invalidam ROM/simetria: o número existe, a confiança não. #}
+  <div class="hb-alert hb-alert-red">
+    <b>Medição suspeita.</b> A detecção de objetos encontrou até {{ scene.max_persons }} pessoas
+    no quadro ({{ scene.multi_person_frames }} de {{ scene.frames_sampled }} quadros amostrados).
+    A extração de pose acompanha um único sujeito, então <b>ROM e simetria abaixo podem misturar
+    corpos diferentes</b> — regrave com o paciente sozinho antes de usar estes números.
+  </div>
+  {% endif %}
+  {{ ui.kpi_row(kpis) }}
+  {{ ui.ai_result(run, warnings) }}
+  <section class="hb-card">
+    <h3 class="hb-card-title">Ângulo articular por quadro</h3>
+    <div class="hb-chart-card">{{ angle_svg|safe }}</div>
+  </section>
+  {% if scene.ran %}
+  <section class="hb-card">
+    <div class="hb-card-head">
+      <h3 class="hb-card-title">Cena detectada (YOLOv8)</h3>
+      <span class="hb-ai-engine">{{ scene.frames_sampled }} quadros amostrados</span>
+    </div>
+    {% if scene.objects %}
+    <ul class="hb-prov-list">
+      {% for label, n in scene.objects.items() %}
+      <li><b>{{ label }}</b> em {{ n }} de {{ scene.frames_sampled }} quadros</li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="hb-empty">Nenhum objeto das classes reportáveis apareceu nos quadros amostrados.</p>
+    {% endif %}
+    <p class="hb-note hb-muted">{{ scene.provenance }}.</p>
+  </section>
+  {% endif %}
+  {{ ui.events_block(run.events, "Desvios de movimento") }}
+{% else %}
+  {{ ui.empty_state('video', 'Envie um vídeo ou analise um exemplo — a análise de movimento gerada pela IA aparece aqui e fica salva na ficha.') }}
+{% endif %}
+{% endblock %}

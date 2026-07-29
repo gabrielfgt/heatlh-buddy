@@ -1,0 +1,95 @@
+{# Macros compartilhadas dos workspaces de análise #}
+
+{% macro ai_result(run, warnings=None) %}
+<section class="hb-card hb-card-accent hb-ai-result">
+  <div class="hb-card-head">
+    <h2 class="hb-card-title">🧠 Análise da IA</h2>
+    <span class="hb-ai-engine" title="Como esta análise foi produzida">{{ run.engine }}</span>
+  </div>
+  {% if run.demo %}
+  <div class="hb-demo-flag">
+    <b>Dados sintéticos.</b> Esta é uma sessão de demonstração — nenhum número aqui vem de um
+    paciente real. Envie sua própria mídia para uma análise real.
+  </div>
+  {% endif %}
+  {# Avisos de degradação (ex.: transcrição indisponível) — nunca silenciosos. #}
+  {% for w in warnings or [] %}
+  <div class="hb-alert hb-alert-amber">{{ w }}</div>
+  {% endfor %}
+  <div class="hb-report">{{ run.ai_analysis|markdown|safe }}</div>
+  {% if run.provenance %}
+  <details class="hb-provenance">
+    <summary>Proveniência dos dados desta análise</summary>
+    <ul class="hb-prov-list">
+      {% for key, value in run.provenance.items() %}
+      <li><b>{{ key }}:</b> {{ value }}</li>
+      {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro events_block(events, title="Sinais detectados") %}
+<section class="hb-card">
+  <h3 class="hb-card-title">{{ title }} <span class="hb-muted">· {{ events|length }}</span></h3>
+  {% if events %}
+  <ul class="hb-events">
+    {% for e in events %}
+    <li class="hb-event hb-sev-{{ e.severity|bandval }}">
+      <span class="hb-event-sev">{{ e.severity|sev_pt }}</span>
+      <span class="hb-event-text">{{ e.explanation }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="hb-empty">Nenhum sinal acima dos limiares — padrão dentro do esperado.</p>
+  {% endif %}
+</section>
+{% endmacro %}
+
+{% macro kpi_row(kpis) %}
+<div class="hb-kpi-row">
+  {% for k in kpis %}
+  <div class="hb-kpi"><div class="hb-kpi-num hb-num">{{ k.value }}</div><div class="hb-kpi-label">{{ k.label }}</div></div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{% macro patient_header(rec) %}
+<div class="hb-patient-bar">
+  <div class="hb-pb-id">
+    <a class="hb-back" href="/" aria-label="Voltar para a lista">←</a>
+    <div>
+      <div class="hb-pb-name">{{ rec.name }}</div>
+      <div class="hb-pb-sub">{{ rec.id }}{% if rec.age %} · {{ rec.age }} anos{% endif %} · {{ rec.sex }}{% if rec.record_number %} · {{ rec.record_number }}{% endif %}</div>
+    </div>
+  </div>
+  <div class="hb-pb-actions">
+    <a class="hb-btn hb-btn-sm" href="/pacientes/{{ rec.id }}/editar">Editar</a>
+    <form method="post" action="/pacientes/{{ rec.id }}/excluir" onsubmit="return confirm('Excluir {{ rec.name }} e todas as análises vinculadas?')">
+      <button class="hb-btn hb-btn-sm hb-btn-danger" type="submit" data-no-busy>Excluir</button>
+    </form>
+  </div>
+</div>
+{% if rec.reason %}<p class="hb-pb-reason">{{ rec.reason }}</p>{% endif %}
+{% endmacro %}
+
+{% macro patient_tabs(rec, active) %}
+{% set url = {'video': 'video', 'audio': 'audio', 'vitais': 'vital', 'prescricoes': 'prescription'} %}
+<div class="hb-tabs">
+  <a class="hb-tab {% if active == 'resumo' %}is-active{% endif %}" href="/pacientes/{{ rec.id }}">Resumo</a>
+  {% for key, label in [('video', 'Vídeo'), ('audio', 'Áudio'), ('vitais', 'Sinais vitais'), ('prescricoes', 'Prescrições')] %}
+  <a class="hb-tab {% if active == key %}is-active{% endif %}" href="/pacientes/{{ rec.id }}/analise/{{ key }}">{{ label }}{% if rec.runs.get(url[key]) %} ✓{% endif %}</a>
+  {% endfor %}
+  <a class="hb-tab {% if active == 'fusao' %}is-active{% endif %}" href="/pacientes/{{ rec.id }}/fusao">Fusão{% if rec.fusion %} ✓{% endif %}</a>
+</div>
+{% endmacro %}
+
+{% macro empty_state(icon, text) %}
+<div class="hb-analysis-empty">
+  <svg class="hb-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"
+       stroke-linecap="round" stroke-linejoin="round">{{ icons[icon]|safe }}</svg>
+  <p>{{ text }}</p>
+</div>
+{% endmacro %}

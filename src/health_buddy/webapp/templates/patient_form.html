@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Editar' if mode == 'edit' else 'Novo' }} paciente · Health Buddy{% endblock %}
+{% block page_title %}{{ 'Editar paciente' if mode == 'edit' else 'Novo paciente' }}{% endblock %}
+{% block content %}
+<section class="hb-card hb-form-card">
+  <form class="hb-form" method="post" action="{{ '/pacientes/' ~ rec.id ~ '/editar' if mode == 'edit' else '/pacientes' }}">
+    <label class="hb-field">
+      <span class="hb-field-label">Nome completo *</span>
+      <input class="hb-input" name="name" required autofocus value="{{ rec.name if rec else '' }}">
+    </label>
+    <div class="hb-form-row">
+      <label class="hb-field"><span class="hb-field-label">Idade</span>
+        <input class="hb-input" name="age" type="number" min="0" max="130" value="{{ rec.age if rec and rec.age is not none else '' }}">
+      </label>
+      <label class="hb-field"><span class="hb-field-label">Sexo</span>
+        <select class="hb-input" name="sex">
+          {% for s in ['—', 'M', 'F', 'Outro'] %}<option value="{{ s }}" {% if rec and rec.sex == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="hb-field"><span class="hb-field-label">Prontuário</span>
+        <input class="hb-input" name="record_number" value="{{ rec.record_number if rec else '' }}">
+      </label>
+    </div>
+    <label class="hb-field">
+      <span class="hb-field-label">Motivo / observações clínicas</span>
+      <input class="hb-input" name="reason" value="{{ rec.reason if rec else '' }}" placeholder="ex.: DPOC exacerbada — reabilitação respiratória">
+    </label>
+    <div class="hb-hitl-actions">
+      <button class="hb-btn hb-btn-primary" type="submit">{{ 'Salvar alterações' if mode == 'edit' else 'Cadastrar paciente' }}</button>
+      <a class="hb-btn hb-btn-ghost" href="{{ '/pacientes/' ~ rec.id if mode == 'edit' else '/' }}" data-no-busy>Cancelar</a>
+    </div>
+  </form>
+</section>
+{% endblock %}

@@ -216,3 +216,22 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Health Buddy — dados (licenças) e artefatos gerados
+/data/
+/artifacts/
+*.db
+*.sqlite
+*.sqlite3
+!data/protocols/
+
+# Terraform — o state carrega senha do Postgres e chaves em texto claro.
+# Em uso compartilhado, mover para backend remoto (Storage Account + state lock).
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfplan
+terraform.tfvars
+!terraform.tfvars.example
+crash.log

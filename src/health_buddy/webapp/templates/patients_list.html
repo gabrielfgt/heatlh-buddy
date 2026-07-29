@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Pacientes · Health Buddy{% endblock %}
+{% block page_title %}Pacientes{% endblock %}
+{% block content %}
+
+<div class="hb-list-head">
+  <p class="hb-muted">Selecione um paciente para ver e adicionar análises de IA, ou cadastre um novo.</p>
+  <a class="hb-btn hb-btn-primary" href="/pacientes/novo">+ Novo paciente</a>
+</div>
+
+{% if rows %}
+<div class="hb-patient-grid">
+  {% for r in rows %}
+  <a class="hb-card hb-patient-card" href="/pacientes/{{ r.rec.id }}">
+    <div class="hb-pc-top">
+      <span class="hb-pc-avatar">{{ r.rec.name[:1]|upper }}</span>
+      <div class="hb-pc-id">
+        <div class="hb-pc-name">{{ r.rec.name }}</div>
+        <div class="hb-pt-sub">{{ r.rec.id }}{% if r.rec.age %} · {{ r.rec.age }}a{% endif %} · {{ r.rec.sex }}{% if r.rec.record_number %} · {{ r.rec.record_number }}{% endif %}</div>
+      </div>
+      {% if r.band %}<span class="hb-pill hb-pill-{{ r.band }}">{{ r.band|band_pt }}</span>{% endif %}
+    </div>
+    {% if r.rec.reason %}<div class="hb-pc-reason">{{ r.rec.reason }}</div>{% endif %}
+    <div class="hb-pc-mods">
+      {% for m in ['video', 'audio', 'vital'] %}
+      <span class="hb-modchip hb-mod-{{ m }} {% if m in r.modalities %}is-on{% endif %}">{{ {'video': 'Vídeo', 'audio': 'Áudio', 'vital': 'Vitais'}[m] }}</span>
+      {% endfor %}
+      <span class="hb-pc-count">{{ r.n_analyses }} análise{{ 's' if r.n_analyses != 1 else '' }}</span>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="hb-analysis-empty">
+  <svg class="hb-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">{{ icons['patients']|safe }}</svg>
+  <p>Nenhum paciente cadastrado ainda.</p>
+  <a class="hb-btn hb-btn-primary" href="/pacientes/novo">Cadastrar o primeiro paciente</a>
+</div>
+{% endif %}
+{% endblock %}

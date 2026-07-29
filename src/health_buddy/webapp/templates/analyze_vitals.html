@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Sinais vitais · {{ rec.name }}{% endblock %}
+{% block page_title %}Análise de sinais vitais{% endblock %}
+{% block content %}
+{{ ui.patient_header(rec) }}
+{{ ui.patient_tabs(rec, 'vitais') }}
+
+<section class="hb-card hb-input-panel">
+  <form class="hb-analyzer-form" method="post" action="/pacientes/{{ rec.id }}/analise/vitais" enctype="multipart/form-data">
+    <div class="hb-dropzone hb-dropzone-sm" data-dropzone>
+      <input type="file" name="file" accept=".csv,text/csv" id="hb-vitals-file" class="hb-file" data-filelabel>
+      <label for="hb-vitals-file" class="hb-dropzone-label">
+        <span class="hb-dz-icon">📈</span>
+        <b data-filename>Enviar CSV de sinais vitais</b>
+        <span class="hb-muted">colunas: timestamp, hr, spo2, resp_rate, sbp, temperature</span>
+      </label>
+    </div>
+    <div class="hb-form-row">
+      {% if allow_examples %}
+      <label class="hb-field"><span class="hb-field-label">Stream de exemplo</span>
+        <select class="hb-input" name="scenario">
+          {% for k, v in scenarios.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      <button class="hb-btn hb-btn-primary hb-btn-analyze" type="submit">Analisar</button>
+    </div>
+    <p class="hb-note hb-muted">
+      Com CSV, a detecção roda sobre <b>as suas amostras</b>. NEWS2 + estatística robusta
+      (MAD/EWMA/Hampel) + ML online, com latência ingestão→alerta medida por amostra.
+      {% if allow_examples %}Sem arquivo, roda o stream sintético do cenário escolhido.{% endif %}
+    </p>
+  </form>
+</section>
+
+{% if erro %}<div class="hb-alert hb-alert-red">{{ erro }}</div>{% endif %}
+
+{% if run %}
+  {{ ui.kpi_row(kpis) }}
+  {{ ui.ai_result(run, warnings) }}
+  <section class="hb-card">
+    <h3 class="hb-card-title">Escore NEWS2 ao longo do tempo</h3>
+    <div class="hb-chart-card">{{ news2_svg|safe }}</div>
+  </section>
+  <section class="hb-card">
+    <h3 class="hb-card-title">Tendências por sinal</h3>
+    <div class="hb-vitals-grid">
+      {% for vc in vital_charts %}<div class="hb-chart-card">{{ vc.svg|safe }}</div>{% endfor %}
+    </div>
+  </section>
+  {{ ui.events_block(run.events, "Anomalias confirmadas") }}
+{% else %}
+  {{ ui.empty_state('vitals', 'Envie um CSV ou rode um stream de exemplo — a detecção de anomalias e a análise da IA ficam salvas na ficha.') }}
+{% endif %}
+{% endblock %}

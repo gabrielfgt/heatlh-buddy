@@ -1,0 +1,128 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "health-buddy"
+version = "0.1.0"
+description = "MVP de monitoramento clínico multimodal (vídeo, áudio, sinais vitais) com detecção de anomalias em tempo real, fusão multimodal e orquestração LangGraph."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Health Buddy" }]
+
+# --- Núcleo: roda o coração do sistema (vitais, fusão, persistência, testes) ---
+dependencies = [
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.2,<3",
+    "numpy>=1.26,<3",
+    "scipy>=1.11,<2",
+    "PyYAML>=6.0,<7",
+    "python-dateutil>=2.9,<3",
+    # Persistência: mesmo código em SQLite (dev) e PostgreSQL (produção).
+    "SQLAlchemy>=2.0,<3",
+]
+
+[project.optional-dependencies]
+# Detecção de anomalia em streaming (ML online)
+stream = ["river>=0.21,<1"]
+
+# Orquestração + LLM (Azure OpenAI ou OpenAI público)
+llm = [
+    "langgraph>=0.2,<1",
+    "langchain-core>=0.3,<1",
+    "langchain-openai>=0.2,<1",
+    "openai>=1.40,<3",
+]
+
+# PostgreSQL (Azure Database for PostgreSQL Flexible Server)
+postgres = ["psycopg[binary]>=3.1,<4"]
+
+# RAG local
+rag = ["chromadb>=0.5", "langchain-community>=0.3"]
+
+# Análise de vídeo — OBRIGATÓRIO para analisar vídeo real (pose via MediaPipe).
+# Sem este extra, upload de vídeo é recusado, não substituído por dado sintético.
+video = [
+    "mediapipe>=0.10,<1",
+    "opencv-python-headless>=4.9,<5",
+    "ultralytics>=8.2,<9",
+    "shapely>=2.0,<3",
+]
+
+# Codecs de áudio comprimido (mp3/m4a/webm). WAV funciona sem isto.
+audio = [
+    "librosa>=0.10,<1",
+    "soundfile>=0.12,<1",
+]
+
+# Serviços gerenciados Azure: Speech, AI Language, Key Vault e Managed Identity.
+azure = [
+    "azure-cognitiveservices-speech>=1.37,<2",
+    "azure-ai-textanalytics>=5.3,<6",
+    "azure-identity>=1.17,<2",
+    "azure-keyvault-secrets>=4.8,<5",
+]
+
+# Front-end web (FastAPI + Jinja2, SSR, sem build Node)
+web = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "jinja2>=3.1,<4",
+    "python-multipart>=0.0.9",
+    "itsdangerous>=2.2,<3",
+]
+
+# Perfil de produção em Azure Container Apps (sem os pesos de visão).
+prod = ["health-buddy[stream,llm,web,azure,postgres,audio]"]
+
+# Worker de mídia: o perfil de produção + visão computacional.
+prod-media = ["health-buddy[prod,video]"]
+
+# Desenvolvimento
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.5"]
+
+# Tudo (dev completo local)
+all = [
+    "health-buddy[stream,llm,rag,video,audio,azure,postgres,web,dev]",
+]
+
+[project.scripts]
+health-buddy = "health_buddy.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+# Templates Jinja e assets estáticos são resolvidos por caminho relativo ao pacote
+# (`webapp/main.py`, `webapp/templating.py`), logo precisam viajar dentro do wheel.
+# Sem isto a instalação não-editável (a imagem Docker) sobe SEM a UI: o mount de
+# `/static` estoura `RuntimeError: Directory ... does not exist` e o container entra
+# em restart loop — enquanto `doctor` continua respondendo "ok" de dentro dele.
+health_buddy = [
+    "py.typed",
+    "webapp/templates/**/*.html",
+    "webapp/static/**/*",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+# `S` (bandit) ligado de propósito num sistema que processa dado clínico: custa um
+# único `noqa` em src e faz as diretivas já espalhadas pela árvore (S105, S310)
+# valerem algo em vez de serem comentários mortos.
+# SIM115/PLR0124 entram porque o código já as respeita — ligá-las trava o ganho.
+extend-select = ["S", "SIM115", "PLR0124"]
+
+[tool.ruff.lint.per-file-ignores]
+# Teste sem `assert` não é teste; senha fixa em fixture não é segredo.
+"tests/**" = ["S101", "S105", "S106"]
+# Scripts de demonstração/geração, não caminho de produção.
+"scripts/**" = ["S101"]

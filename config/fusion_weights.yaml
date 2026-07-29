@@ -1,0 +1,18 @@
+# Pesos e regras da fusão multimodal (late fusion).
+# Contribuição de cada evento = severity.rank × peso(modalidade) × confiança.
+
+weights:
+  vital: 1.0          # sinais vitais são o sinal mais direto de deterioração
+  video: 0.6          # desvios posturais/movimento são apoio contextual
+  audio: 0.5          # biomarcadores vocais são exploratórios
+  prescription: 0.7   # anomalias de prescrição têm peso clínico relevante
+
+thresholds:
+  amber: 2.5          # escore agregado para banda amarela
+  red: 5.0            # escore agregado para banda vermelha
+
+# event_types que, sozinhos, forçam banda VERMELHA (independe do agregado):
+hard_overrides:
+  - news2_red
+  - spo2_critico
+  - interacao_grave

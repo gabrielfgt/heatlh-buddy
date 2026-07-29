@@ -1,0 +1,44 @@
+# Copie para terraform.tfvars e ajuste. Este arquivo é exemplo; tfvars é gitignorado.
+
+# Obrigatório: az account show --query id -o tsv
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# East US 2 pelo catálogo de modelos e pela quota. Trocar a região exige revisar
+# openai_chat_model_version (a disponibilidade varia).
+location    = "eastus2"
+name_prefix = "healthbuddy"
+
+# --- Azure OpenAI -----------------------------------------------------------
+# ANTES do apply, confira modelo e quota:
+#   az cognitiveservices usage list -l eastus2 -o table
+openai_chat_model         = "gpt-4.1"
+openai_chat_model_version = "2025-04-14"
+openai_chat_capacity      = 30 # TPM/1000
+
+# --- Postgres ---------------------------------------------------------------
+postgres_sku = "B_Standard_B1ms"
+
+# --- Container App ----------------------------------------------------------
+# Primeiro apply: false (o ACR nasce vazio). Depois do `az acr build`, mude para
+# true e informe container_image. Ver docs/deploy_azure.md.
+deploy_app      = false
+container_image = ""
+
+# A imagem `media` (MediaPipe + YOLO) precisa de folga; a `app` roda com 0.5/1Gi.
+container_cpu    = 1.0
+container_memory = "2Gi"
+
+# --- Aplicação --------------------------------------------------------------
+# Vazio gera senha aleatória (terraform output -raw demo_password).
+demo_password = ""
+
+# SEM isto, nenhum alerta chega à equipe médica — o sistema detecta, audita,
+# mostra na tela e não notifica ninguém. `doctor` reporta como capacidade ausente.
+alert_webhook_url = ""
+
+allow_synthetic_examples = false
+
+# --- CI/CD (opcional) -------------------------------------------------------
+# Cria a federated credential do GitHub Actions (OIDC, sem segredo no repo).
+github_repository = ""
+github_branch     = "main"

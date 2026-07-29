@@ -1,0 +1,13 @@
+# NEWS2 — limiares de escalonamento (RCP UK).
+# As faixas de pontuação por parâmetro estão codificadas em vitals/news2.py
+# (SpO2 Scale 1). Aqui ficam apenas os limiares de banda, sobrescrevíveis por env.
+
+escalation:
+  amber_threshold: 5   # escore agregado >= 5  -> resposta urgente (amarelo)
+  red_threshold: 7     # escore agregado >= 7  -> resposta de emergência (vermelho)
+  # Regra adicional: qualquer parâmetro isolado com score 3 -> revisão urgente (amarelo).
+
+notes: >
+  SpO2 Scale 2 (insuficiência respiratória hipercápnica, alvo 88-92%) é um
+  refinamento pós-MVP. No MVP, dados sem AVPU/temperatura geram "NEWS2 parcial"
+  com os parâmetros ausentes sinalizados no alerta.

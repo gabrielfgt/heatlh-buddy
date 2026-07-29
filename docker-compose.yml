@@ -1,0 +1,50 @@
+# Health Buddy — ambiente local que espelha a topologia de produção.
+#
+#   docker compose up            # Postgres + app em http://localhost:8501
+#   docker compose run --rm health-buddy health-buddy doctor
+#
+# Postgres já no compose (e não SQLite) para que o que roda local seja o mesmo
+# que roda no Azure Container Apps, onde múltiplas réplicas exigem banco
+# compartilhado. Um `.env` opcional injeta as chaves de Azure OpenAI/Speech.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: health-buddy-db
+    environment:
+      POSTGRES_USER: healthbuddy
+      POSTGRES_PASSWORD: healthbuddy
+      POSTGRES_DB: healthbuddy
+    volumes:
+      - hb-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U healthbuddy -d healthbuddy"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  health-buddy:
+    build:
+      context: .
+      # `media` em vez de `app` habilita a análise real de vídeo (imagem ~1 GB maior).
+      target: app
+    image: health-buddy:app
+    container_name: health-buddy
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8501:8501"
+    environment:
+      HB_ENV: development
+      HB_SECRET_KEY: "${HB_SECRET_KEY:-troque-esta-chave-de-desenvolvimento-com-32-chars}"
+      DEMO_PASSWORD: "${DEMO_PASSWORD:-saude123}"
+      DATABASE_URL: "postgresql+psycopg://healthbuddy:healthbuddy@db:5432/healthbuddy"
+    # .env é OPCIONAL: sem chaves, o sistema sobe, persiste e analisa vitais/vídeo;
+    # a transcrição de áudio é recusada com instrução (nunca simulada).
+    env_file:
+      - path: .env
+        required: false
+    restart: unless-stopped
+
+volumes:
+  hb-pgdata:
